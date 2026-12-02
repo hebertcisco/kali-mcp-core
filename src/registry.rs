@@ -6,12 +6,17 @@ use std::{
     sync::{Arc, RwLock},
 };
 
+/// Public schema summary for one registered tool.
 #[derive(Debug, Clone)]
 pub struct ToolSchema {
+    /// Stable tool identifier.
     pub name: String,
+    /// Human-readable summary.
     pub description: String,
+    /// JSON Schema input definition.
     pub input_schema: Value,
 }
+/// Thread-safe registry keyed by tool name.
 pub struct ToolRegistry {
     tools: RwLock<HashMap<String, Arc<dyn Tool>>>,
 }
@@ -21,20 +26,24 @@ impl Default for ToolRegistry {
     }
 }
 impl ToolRegistry {
+    /// Create an empty registry.
     pub fn new() -> Self {
         Self {
             tools: RwLock::new(HashMap::new()),
         }
     }
+    /// Register or replace a tool with the same name.
     pub fn register(&self, tool: Arc<dyn Tool>) {
         self.tools
             .write()
             .expect("registry lock poisoned")
             .insert(tool.name().to_string(), tool);
     }
+    /// Resolve a tool by its stable name.
     pub fn resolve(&self, name: &str) -> Option<Arc<dyn Tool>> {
         self.tools.read().ok()?.get(name).cloned()
     }
+    /// Return the registered tool schemas sorted by name.
     pub fn schemas(&self) -> Vec<ToolSchema> {
         let mut out: Vec<_> = self
             .tools
