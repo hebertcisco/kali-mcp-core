@@ -1,3 +1,4 @@
+//! Shared tool contracts, safe process execution, and SQLite execution history for kali-mcp.
 mod error;
 mod executor;
 mod registry;
