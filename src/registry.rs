@@ -1,3 +1,4 @@
+//! Thread-safe registration and name-based resolution of tools.
 use crate::Tool;
 use serde_json::Value;
 use std::{
