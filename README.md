@@ -9,15 +9,14 @@ The core has no dependency on Nmap, sqlmap, Nuclei, MCP transport, or a specific
 Implement the `Tool` contract, then register the adapter with `ToolRegistry`. The registry stores implementations by their stable name, resolves them for execution, and exposes their JSON input schemas.
 
 ```rust,no_run
-use std::sync::Arc;
 use kali_mcp_core::ToolRegistry;
 
 let registry = ToolRegistry::new();
-// registry.register(Arc::new(MyAdapter));
+// Register any type that implements `Tool`:
+// registry.register(std::sync::Arc::new(MyAdapter));
 for schema in registry.schemas() {
     println!("{}: {}", schema.name, schema.description);
 }
-# let _ = Arc::<()>::new(());
 ```
 
 Use `Tool` for any adapter. Use `ExternalCommandTool` when the adapter builds a `CommandSpec`; its helper runs the executable directly without a shell and applies the supplied timeout, dry-run setting, and execution-history repository. Provide a `ToolContext` when executing tools.
