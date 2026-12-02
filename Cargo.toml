@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "Core traits and execution infrastructure for kali-mcp"
 license = "MIT"
+repository = "https://github.com/hebertcisco/kali-mcp-core"
+readme = "README.md"
+keywords = ["mcp", "security", "tools"]
+categories = ["development-tools"]
 
 [dependencies]
 async-trait = "0.1"
