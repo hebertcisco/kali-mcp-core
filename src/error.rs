@@ -1,5 +1,7 @@
+//! Errors returned by tool execution and persistence operations.
 use thiserror::Error;
 
+/// Failure while validating or executing a tool.
 #[derive(Debug, Error)]
 pub enum ToolError {
     #[error("argument validation failed: {0}")]
@@ -12,6 +14,7 @@ pub enum ToolError {
     Repository(#[from] RepoError),
 }
 
+/// Failure while reading or writing execution history.
 #[derive(Debug, Error)]
 pub enum RepoError {
     #[error("sqlite error: {0}")]
