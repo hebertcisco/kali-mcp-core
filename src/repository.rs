@@ -4,33 +4,48 @@ use r2d2::{Pool, PooledConnection};
 use r2d2_sqlite::SqliteConnectionManager;
 use serde_json::Value;
 
+/// A persisted tool execution and its captured output.
 #[derive(Debug, Clone)]
 pub struct ExecutionRecord {
+    /// Database row identifier.
     pub id: i64,
+    /// Name of the tool that ran.
     pub tool_name: String,
+    /// Arguments supplied to the tool.
     pub arguments: Value,
+    /// Process exit code, when available.
     pub exit_code: Option<i32>,
+    /// Captured standard output.
     pub stdout: String,
+    /// Captured standard error.
     pub stderr: String,
+    /// Wall-clock duration in milliseconds.
     pub duration_ms: i64,
+    /// Serialized [`ExecutionStatus`](crate::ExecutionStatus).
     pub status: String,
+    /// SQLite timestamp for the record.
     pub created_at: String,
 }
 
+/// Storage interface for execution history.
 pub trait ExecutionRepository: Send + Sync {
+    /// Persist one execution and return its record identifier.
     fn record(
         &self,
         tool_name: &str,
         arguments: &Value,
         result: &ExecutionResult,
     ) -> Result<i64, RepoError>;
+    /// Return recent executions, newest first; implementations may cap the limit.
     fn history(&self, limit: usize) -> Result<Vec<ExecutionRecord>, RepoError>;
 }
 
+/// SQLite implementation of [`ExecutionRepository`].
 pub struct SqliteExecutionRepository {
     pool: Pool<SqliteConnectionManager>,
 }
 impl SqliteExecutionRepository {
+    /// Open or create a SQLite database at `path`; `:memory:` creates an in-memory database.
     pub fn new(path: &str) -> Result<Self, RepoError> {
         let manager = if path == ":memory:" {
             SqliteConnectionManager::memory()
