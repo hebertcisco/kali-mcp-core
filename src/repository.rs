@@ -1,3 +1,4 @@
+//! Persistence contracts and SQLite-backed execution history.
 use crate::{ExecutionResult, RepoError};
 use r2d2::{Pool, PooledConnection};
 use r2d2_sqlite::SqliteConnectionManager;
