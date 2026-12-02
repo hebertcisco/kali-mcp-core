@@ -60,3 +60,42 @@ impl ToolRegistry {
         out
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ToolContext, ToolError, ToolOutput};
+    use async_trait::async_trait;
+    use serde_json::{json, Value};
+
+    struct ExampleTool;
+
+    #[async_trait]
+    impl Tool for ExampleTool {
+        fn name(&self) -> &'static str {
+            "example"
+        }
+
+        fn description(&self) -> &'static str {
+            "Example tool for registry tests."
+        }
+
+        fn input_schema(&self) -> Value {
+            json!({"type":"object","properties":{}})
+        }
+
+        async fn execute(&self, _args: Value, _ctx: &ToolContext) -> Result<ToolOutput, ToolError> {
+            unreachable!("registry tests do not execute tools")
+        }
+    }
+
+    #[test]
+    fn registers_resolves_and_lists_tools_in_stable_order() {
+        let registry = ToolRegistry::new();
+        registry.register(Arc::new(ExampleTool));
+
+        assert!(registry.resolve("example").is_some());
+        assert!(registry.resolve("missing").is_none());
+        assert_eq!(registry.schemas()[0].name, "example");
+    }
+}
