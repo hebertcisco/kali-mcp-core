@@ -1,3 +1,4 @@
+//! Contracts for implementing tools and the execution context passed to them.
 use crate::{CommandSpec, ExecutionEngine, ExecutionRepository, ExecutionResult, ToolError};
 use async_trait::async_trait;
 use serde_json::Value;
