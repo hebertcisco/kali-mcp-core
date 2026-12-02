@@ -1,16 +1,22 @@
+//! Executes explicit programs and argument vectors with bounded execution time.
 use crate::ToolError;
 use serde::{Deserialize, Serialize};
 use std::{process::Stdio, time::Instant};
 use tokio::{io::AsyncReadExt, process::Command, time};
 
+/// A process invocation represented without shell parsing.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommandSpec {
+    /// Executable name or path.
     pub program: String,
+    /// Arguments passed directly to the executable.
     pub args: Vec<String>,
+    /// Additional environment variables.
     #[serde(default)]
     pub env: Vec<(String, String)>,
 }
 
+/// Outcome category stored with each execution.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExecutionStatus {
@@ -19,20 +25,29 @@ pub enum ExecutionStatus {
     Timeout,
 }
 
+/// Captured process output and status.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExecutionResult {
+    /// Process exit code, or `None` if execution did not produce one.
     pub exit_code: Option<i32>,
+    /// Captured standard output.
     pub stdout: String,
+    /// Captured standard error.
     pub stderr: String,
+    /// Elapsed wall-clock time in milliseconds.
     pub duration_ms: i64,
+    /// Normalized execution outcome.
     pub status: ExecutionStatus,
+    /// Additional explanation for an execution failure.
     pub error_message: Option<String>,
 }
 
+/// Runs commands with piped output and a timeout.
 #[derive(Debug, Default)]
 pub struct ExecutionEngine;
 
 impl ExecutionEngine {
+    /// Run a command with a timeout in seconds.
     pub async fn run(
         &self,
         spec: &CommandSpec,
