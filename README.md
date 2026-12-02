@@ -1,29 +1,39 @@
 # kali-mcp-core
 
-Shared contracts and infrastructure for the kali-mcp ecosystem. This crate provides tool traits, a concurrent registry, safe argument-vector process execution with timeouts, and a SQLite execution history repository.
+`kali-mcp-core` is the tool-agnostic foundation for the kali-mcp ecosystem. It defines contracts for tools and adapters, a thread-safe `ToolRegistry`, direct process execution with timeouts, and a persistence interface with a SQLite implementation.
 
-## Use
+The core has no dependency on Nmap, sqlmap, Nuclei, MCP transport, or a specific application. A tool can wrap a local executable, call another service, or implement in-process behavior. Applications decide which adapters to register and how to expose them.
+
+## Register tools
+
+Implement the `Tool` contract, then register the adapter with `ToolRegistry`. The registry stores implementations by their stable name, resolves them for execution, and exposes their JSON input schemas.
+
+```rust,no_run
+use std::sync::Arc;
+use kali_mcp_core::ToolRegistry;
+
+let registry = ToolRegistry::new();
+// registry.register(Arc::new(MyAdapter));
+for schema in registry.schemas() {
+    println!("{}: {}", schema.name, schema.description);
+}
+# let _ = Arc::<()>::new(());
+```
+
+Use `Tool` for any adapter. Use `ExternalCommandTool` when the adapter builds a `CommandSpec`; its helper runs the executable directly without a shell and applies the supplied timeout, dry-run setting, and execution-history repository. Provide a `ToolContext` when executing tools.
+
+Registering a tool with an existing name replaces that entry. Choose stable, unique names when composing adapters from multiple sources.
+
+## Persistence and execution
+
+`ExecutionRepository` separates tools from the storage backend. `SqliteExecutionRepository` records tool name, arguments, process status, duration, and captured output. Applications can supply another repository by implementing that trait.
 
 ```toml
 [dependencies]
 kali-mcp-core = "0.1"
 ```
 
-Implement `Tool` for an in-process tool or `ExternalCommandTool` for an adapter that builds a `CommandSpec`. Commands are invoked directly without a shell. Provide a `ToolContext` with an `ExecutionRepository`, `ExecutionEngine`, and `AppConfig`.
-
-```rust,no_run
-use kali_mcp_core::{AppConfig, ExecutionEngine, SqliteExecutionRepository, ToolContext};
-use std::sync::Arc;
-
-let context = ToolContext {
-    repo: Arc::new(SqliteExecutionRepository::new("executions.sqlite3")?),
-    executor: Arc::new(ExecutionEngine),
-    config: Arc::new(AppConfig { db_path: "executions.sqlite3".into(), timeout_secs: 60, dry_run: true }),
-};
-# Ok::<(), Box<dyn std::error::Error>>(())
-```
-
-See the crate Rustdoc for public contracts. Run `cargo test` and `cargo doc --open` for development.
+See the Rustdoc for the `Tool`, `ExternalCommandTool`, `ToolContext`, `ToolRegistry`, and `ExecutionRepository` contracts. Run `cargo test`, `cargo clippy --all-targets --all-features -- -D warnings`, and `cargo doc --open` for development.
 
 ## License
 
