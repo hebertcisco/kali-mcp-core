@@ -54,24 +54,28 @@ pub trait ExternalCommandTool: Tool {
     async fn run_external(&self, args: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError> {
         let spec = self.build_command(&args)?;
         if ctx.config.dry_run {
+            let mut safe = spec.clone();
+            redact_header_args(&mut safe.args);
             return Ok(ToolOutput {
-                content: serde_json::to_string(&spec).unwrap_or_default(),
+                content: serde_json::to_string(&safe).unwrap_or_default(),
                 is_error: false,
             });
         }
         let result = ctx.executor.run(&spec, ctx.config.timeout_secs).await;
         if let Ok(ref r) = result {
-            ctx.repo.record(self.name(), &args, r)?;
+            let safe_args = redact_arguments(&args);
+            let safe_result = redact_result(r, &args);
+            ctx.repo.record(self.name(), &safe_args, &safe_result)?;
         }
         match result {
             Ok(r) => Ok(ToolOutput {
                 content: format!(
                     "{}{}",
-                    r.stdout,
+                    redact_output(&r.stdout, &args),
                     if r.stderr.is_empty() {
                         String::new()
                     } else {
-                        format!("\n[stderr]\n{}", r.stderr)
+                        format!("\n[stderr]\n{}", redact_output(&r.stderr, &args))
                     }
                 ),
                 is_error: r.exit_code != Some(0),
@@ -89,8 +93,49 @@ pub trait ExternalCommandTool: Tool {
                     },
                     error_message: Some(e.to_string()),
                 };
-                ctx.repo.record(self.name(), &args, &record)?;
+                let safe_args = redact_arguments(&args);
+                ctx.repo.record(self.name(), &safe_args, &record)?;
                 Err(e)
+            }
+        }
+    }
+}
+
+fn sensitive_values(args: &Value) -> Vec<String> {
+    let mut values = Vec::new();
+    if let Some(headers) = args.get("headers").and_then(Value::as_object) {
+        for (name, value) in headers {
+            if (name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie")) {
+                if let Some(value) = value.as_str() { values.push(value.to_string()); }
+            }
+        }
+    }
+    values
+}
+fn redact_arguments(args: &Value) -> Value {
+    let mut safe = args.clone();
+    if let Some(headers) = safe.get_mut("headers").and_then(Value::as_object_mut) {
+        for (name, value) in headers.iter_mut() {
+            if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") { *value = Value::String("[REDACTED]".into()); }
+        }
+    }
+    safe
+}
+fn redact_output(value: &str, args: &Value) -> String {
+    sensitive_values(args).iter().filter(|v| !v.is_empty()).fold(value.to_string(), |out, secret| out.replace(secret, "[REDACTED]"))
+}
+fn redact_result(result: &crate::ExecutionResult, args: &Value) -> crate::ExecutionResult {
+    let mut safe = result.clone();
+    safe.stdout = redact_output(&safe.stdout, args);
+    safe.stderr = redact_output(&safe.stderr, args);
+    safe.error_message = safe.error_message.map(|s| redact_output(&s, args));
+    safe
+}
+fn redact_header_args(args: &mut [String]) {
+    for arg in args {
+        if let Some((name, _)) = arg.split_once(':') {
+            if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") {
+                *arg = format!("{name}: [REDACTED]");
             }
         }
     }
