@@ -105,7 +105,7 @@ fn sensitive_values(args: &Value) -> Vec<String> {
     let mut values = Vec::new();
     if let Some(headers) = args.get("headers").and_then(Value::as_object) {
         for (name, value) in headers {
-            if (name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie")) {
+            if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") {
                 if let Some(value) = value.as_str() { values.push(value.to_string()); }
             }
         }
@@ -133,10 +133,14 @@ fn redact_result(result: &crate::ExecutionResult, args: &Value) -> crate::Execut
 }
 fn redact_header_args(args: &mut [String]) {
     for arg in args {
-        if let Some((name, _)) = arg.split_once(':') {
-            if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") {
-                *arg = format!("{name}: [REDACTED]");
+        let redacted = arg.split('\n').map(|line| {
+            if let Some((name, _)) = line.split_once(':') {
+                if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") { return format!("{name}: [REDACTED]"); }
             }
+            line.to_string()
+        }).collect::<Vec<_>>().join("\n");
+        if *arg != redacted {
+            *arg = redacted;
         }
     }
 }
