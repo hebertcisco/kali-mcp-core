@@ -106,7 +106,9 @@ fn sensitive_values(args: &Value) -> Vec<String> {
     if let Some(headers) = args.get("headers").and_then(Value::as_object) {
         for (name, value) in headers {
             if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") {
-                if let Some(value) = value.as_str() { values.push(value.to_string()); }
+                if let Some(value) = value.as_str() {
+                    values.push(value.to_string());
+                }
             }
         }
     }
@@ -116,13 +118,20 @@ fn redact_arguments(args: &Value) -> Value {
     let mut safe = args.clone();
     if let Some(headers) = safe.get_mut("headers").and_then(Value::as_object_mut) {
         for (name, value) in headers.iter_mut() {
-            if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") { *value = Value::String("[REDACTED]".into()); }
+            if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") {
+                *value = Value::String("[REDACTED]".into());
+            }
         }
     }
     safe
 }
 fn redact_output(value: &str, args: &Value) -> String {
-    sensitive_values(args).iter().filter(|v| !v.is_empty()).fold(value.to_string(), |out, secret| out.replace(secret, "[REDACTED]"))
+    sensitive_values(args)
+        .iter()
+        .filter(|v| !v.is_empty())
+        .fold(value.to_string(), |out, secret| {
+            out.replace(secret, "[REDACTED]")
+        })
 }
 fn redact_result(result: &crate::ExecutionResult, args: &Value) -> crate::ExecutionResult {
     let mut safe = result.clone();
@@ -133,14 +142,39 @@ fn redact_result(result: &crate::ExecutionResult, args: &Value) -> crate::Execut
 }
 fn redact_header_args(args: &mut [String]) {
     for arg in args {
-        let redacted = arg.split('\n').map(|line| {
-            if let Some((name, _)) = line.split_once(':') {
-                if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("cookie") { return format!("{name}: [REDACTED]"); }
-            }
-            line.to_string()
-        }).collect::<Vec<_>>().join("\n");
+        let redacted = arg
+            .split('\n')
+            .map(|line| {
+                if let Some((name, _)) = line.split_once(':') {
+                    if name.eq_ignore_ascii_case("authorization")
+                        || name.eq_ignore_ascii_case("cookie")
+                    {
+                        return format!("{name}: [REDACTED]");
+                    }
+                }
+                line.to_string()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
         if *arg != redacted {
             *arg = redacted;
         }
+    }
+}
+
+#[cfg(test)]
+mod redaction_tests {
+    use super::*;
+    #[test]
+    fn redacts_sensitive_request_headers_but_keeps_public_headers() {
+        let args = serde_json::json!({"headers":{"Authorization":"Bearer secret","Cookie":"sid=secret","X-Test":"visible"}});
+        let safe = redact_arguments(&args);
+        assert_eq!(safe["headers"]["Authorization"], "[REDACTED]");
+        assert_eq!(safe["headers"]["Cookie"], "[REDACTED]");
+        assert_eq!(safe["headers"]["X-Test"], "visible");
+        assert!(!redact_output("Bearer secret sid=secret", &args).contains("secret"));
+        let mut cli = vec!["Authorization: Bearer secret\nX-Test: visible".into()];
+        redact_header_args(&mut cli);
+        assert_eq!(cli[0], "Authorization: [REDACTED]\nX-Test: visible");
     }
 }
